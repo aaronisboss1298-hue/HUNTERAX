@@ -227,8 +227,9 @@ st.write("")
 # ═════════════════════════════════════════════
 # MAIN TABS
 # ═════════════════════════════════════════════
-tab_vault, tab_faucet, tab_ideas, tab_agents = st.tabs(
-    ["📇  Wallet Vault", "🚰  Faucet Discovery", "💡  Opportunity Feed", "🤖  Agent Swarm"])
+tab_vault, tab_faucet, tab_ideas, tab_agents, tab_brain = st.tabs(
+    ["📇  Wallet Vault", "🚰  Faucet Discovery", "💡  Opportunity Feed",
+     "🤖  Agent Swarm", "🧠  Overseer"])
 
 
 # ───────────────────────────────────────────
@@ -411,6 +412,37 @@ with tab_agents:
             <div class="feed-meta">{run['time']} · {run['detail'].get('email', '')}</div>
         </div>""", unsafe_allow_html=True)
     st.markdown("</div>", unsafe_allow_html=True)
+# ───────────────────────────────────────────
+# TAB 5 · OVERSEER (the neural core)
+# ───────────────────────────────────────────
+with tab_brain:
+    try:
+        import overseer
+        b = overseer.brain()
+        bus = overseer._load(overseer.BUS_FILE, {"events": []})
+
+        c1, c2, c3, c4 = st.columns(4)
+        c1.metric("Epochs", b["epochs"])
+        c2.metric("Claims OK", b["results"]["claims_ok"])
+        c3.metric("Claims Failed", b["results"]["claims_fail"])
+        c4.metric("Faucets Known", b["results"]["new_faucets"])
+
+        st.markdown("##### 🔗 Learned connection strengths (weights)")
+        for k, w in sorted(b["weights"].items(), key=lambda x: -x[1]):
+            st.progress(min(w / 3.0, 1.0), text=f"{k} — {round(w, 2)}")
+
+        st.markdown("##### 🕯 Last epochs")
+        for h in b["history"][:8]:
+            acts = ", ".join(f"{a['action']}{'✅' if a.get('ok') or a.get('new') else ''}"
+                             for a in h["actions"]) or "idle"
+            st.caption(f"Epoch {h['epoch']} · {h['time']} · {acts}")
+
+        st.markdown("##### ⚡ Live event bus")
+        for e in bus["events"][:15]:
+            st.caption(f"{e['t']} · [{e['src']}] {e['type']} — {str(e['data'])[:100]}")
+    except Exception as e:
+        st.error(f"Overseer not awake yet: {e}")
+        st.caption("Start it in the VM:  python overseer.py --loop")
 
 
 st.markdown(
