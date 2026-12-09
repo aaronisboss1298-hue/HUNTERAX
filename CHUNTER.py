@@ -1,5 +1,6 @@
 import streamlit as st
 import time
+import agent_swarm
 from vault_manager import (add_address, all_addresses, remove_address,
                             CHAINS, count)
 from faucet_finder import discover, ranked, load_db
@@ -226,8 +227,9 @@ st.write("")
 # ═════════════════════════════════════════════
 # MAIN TABS
 # ═════════════════════════════════════════════
-tab_vault, tab_faucet, tab_ideas = st.tabs(
-    ["📇  Wallet Vault", "🚰  Faucet Discovery", "💡  Opportunity Feed"])
+tab_vault, tab_faucet, tab_ideas, tab_agents = st.tabs(
+    ["📇  Wallet Vault", "🚰  Faucet Discovery", "💡  Opportunity Feed", "🤖  Agent Swarm"])
+
 
 # ───────────────────────────────────────────
 # TAB 1 · WALLET VAULT
@@ -347,6 +349,69 @@ with tab_ideas:
         </div>
         """, unsafe_allow_html=True)
     st.markdown("</div>", unsafe_allow_html=True)
+    # ───────────────────────────────────────────
+# TAB 4 · AGENT SWARM
+# ───────────────────────────────────────────
+with tab_agents:
+    caps = agent_swarm.capabilities()
+
+    st.markdown("<div class='hunter-card'>", unsafe_allow_html=True)
+    st.markdown("<h3>🤖 Agent Swarm — Disposable Identity Engine</h3>", unsafe_allow_html=True)
+
+    c1, c2, c3 = st.columns(3)
+    c1.metric("Temp Mail", "✅ ON" if caps["temp_mail"] else "—")
+    c2.metric("Captcha Solver", "✅ ON" if caps["captcha_solver"] else "off")
+    c3.metric("Temp SMS", "✅ ON" if caps["temp_sms"] else "off")
+    if not caps["captcha_solver"]:
+        st.caption("Add TWOCAPTCHA_KEY to Secrets to enable automatic captcha solving in the VM runner.")
+    if not caps["temp_sms"]:
+        st.caption("Add FIVESIM_KEY to Secrets to enable phone verification.")
+    st.caption("⚠4 Casinos ban multi-accounting in their ToS — one account per site is the safe play. Choose targets wisely.")
+
+    # ── Demo: forge a disposable identity + live inbox ──
+    st.markdown("#### 🧪 Forge an identity (temp mail, live)")
+    if st.button("⚡  Create Agent Identity", type="primary"):
+        with st.spinner("Provisioning disposable inbox via mail.tm…"):
+            try:
+                mail = agent_swarm.TempMail()
+                email = mail.create()
+                st.session_state.agent_mail = (mail, email)
+            except Exception as e:
+                st.error(f"Inbox creation failed: {e}")
+
+    if "agent_mail" in st.session_state:
+        mail, email = st.session_state.agent_mail
+        st.success(f"Live inbox: `{email}`  \nAnything sent here appears below.")
+        if st.button("📬  Check inbox (use as verification address on any site)"):
+            r = mail.s.get(f"{agent_swarm.MAILTM}/messages", timeout=15)
+            msgs = r.json().get("hydra:member", []) if r.ok else []
+            if msgs:
+                for m in msgs[:5]:
+                    st.markdown(f"""
+                    <div class="feed-item">
+                        <b>{m.get('from', {}).get('address', '?')}</b> — {m.get('subject', '')}
+                        <div class="feed-meta">{m.get('intro', '')[:120]}</div>
+                    </div>""", unsafe_allow_html=True)
+            else:
+                st.info("Inbox empty so far.")
+
+    st.markdown("</div>", unsafe_allow_html=True)
+
+    # ── Run log ──
+    st.markdown("<div class='hunter-card'>", unsafe_allow_html=True)
+    st.markdown("<h3>📜 Agent Run History</h3>", unsafe_allow_html=True)
+    runs_log = agent_swarm.load_log()["runs"]
+    if not runs_log:
+        st.caption("No agent runs yet. Browser-driven signups with captcha solving run in your VM via `vm_runner.py` — see the repo README. API-based signups can be triggered here once a target's form-endpoint is configured.")
+    for run in runs_log[:20]:
+        ok = "🟢" if run["ok"] else "🔴"
+        st.markdown(f"""
+        <div class="feed-item">
+            {ok} <b>{run['target']}</b>
+            <div class="feed-meta">{run['time']} · {run['detail'].get('email', '')}</div>
+        </div>""", unsafe_allow_html=True)
+    st.markdown("</div>", unsafe_allow_html=True)
+
 
 st.markdown(
     "<div style='text-align:center;color:#5d6f94;font-size:12px;'>"
